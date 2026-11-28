@@ -1584,5 +1584,5 @@ themeToggle.addEventListener('click', () => {
   const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
 
   applyTheme(newTheme);
-  store.set('theme', theme);
+  store.set('theme', newTheme);
 });

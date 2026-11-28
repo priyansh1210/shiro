@@ -574,7 +574,7 @@ textarea:focus, input:focus, select:focus { outline: none; border-color: var(--a
 .toast.has-action.show { pointer-events: auto; }
 .toast button { border: 0; background: transparent; color: #F2A788; font: inherit; font-weight: 800; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
 .toast button:hover { text-decoration: underline; }
-@media (prefers-color-scheme: dark) { .toast button { color: var(--accent-2); filter: brightness(.8); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast button { color: var(--accent-2); filter: brightness(.8); } }
 
 /* Memory: header with section tabs and search */
 .memory-stage { background-image: none; display: flex; flex-direction: column; gap: 16px; }
