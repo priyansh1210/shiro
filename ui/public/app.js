@@ -40,7 +40,7 @@ async function api(path, body) {
 }
 
 // Must match VERSION in ui/server.mjs. A mismatch means an old server is still running.
-const APP_VERSION = '0.9.2';
+const APP_VERSION = '0.9.3';
 let appState = { resumes: [], runs: [], memory: false, jobs: [] };
 
 function showOutdated() {

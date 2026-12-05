@@ -17,16 +17,17 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MEMORY = path.join(ROOT, 'memory');
 export const SECTIONS = ['certificates', 'academic', 'letters', 'portfolio', 'cover-letters', 'other', 'duplicates', 'resumes'];
 
-const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
+const rel = (p, rootDir = ROOT) => path.relative(rootDir, p).split(path.sep).join('/');
 
-export function fileDoc(from, target) {
-  const src = path.resolve(ROOT, from);
-  if (!src.startsWith(MEMORY + path.sep)) throw new Error(`${from}: only files inside memory/ can be moved`);
+export function fileDoc(from, target, rootDir = ROOT) {
+  const memoryDir = path.join(rootDir, 'memory');
+  const src = path.resolve(rootDir, from);
+  if (!src.startsWith(memoryDir + path.sep)) throw new Error(`${from}: only files inside memory/ can be moved`);
   if (!fs.existsSync(src) || fs.statSync(src).isDirectory()) throw new Error(`${from}: no such file`);
 
   const [section, ...rest] = String(target).split('/');
   if (!SECTIONS.includes(section)) throw new Error(`${target}: section must be one of ${SECTIONS.join(', ')}`);
-  const dir = section === 'resumes' ? path.join(MEMORY, 'resume') : path.join(MEMORY, 'documents', section);
+  const dir = section === 'resumes' ? path.join(memoryDir, 'resume') : path.join(memoryDir, 'documents', section);
 
   const ext = path.extname(src).toLowerCase();
   const wanted = rest.join('-') || path.basename(src);
@@ -35,10 +36,10 @@ export function fileDoc(from, target) {
 
   fs.mkdirSync(dir, { recursive: true });
   let dest = path.join(dir, `${stem}${ext}`);
-  if (dest === src) return rel(dest);
+  if (dest === src) return rel(dest, rootDir);
   for (let i = 2; fs.existsSync(dest); i++) dest = path.join(dir, `${stem}-${i}${ext}`);
   fs.renameSync(src, dest);
-  return rel(dest);
+  return rel(dest, rootDir);
 }
 
 const isCli = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
