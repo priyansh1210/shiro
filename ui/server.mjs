@@ -15,7 +15,7 @@ import { runReviewPipeline, AGENTS, AGENT_EFFORTS } from './review-pipeline.mjs'
 import { createMemoryEditor } from './memory-edit.mjs';
 
 // Bump together with APP_VERSION in public/app.js, so an old server left running is spotted.
-const VERSION = '0.9.2';
+const VERSION = '0.9.3';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'ui', 'public');
 const RUNS_DIR = path.join(ROOT, 'runs');
@@ -667,40 +667,42 @@ const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { ret
 const listDir = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
 const isDir = (d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } };
 
-function listRuns() {
-  return listDir(RUNS_DIR)
-    .filter((d) => !d.startsWith('.') && isDir(path.join(RUNS_DIR, d)))
+function listRuns(runsDir = RUNS_DIR) {
+  return listDir(runsDir)
+    .filter((d) => !d.startsWith('.') && isDir(path.join(runsDir, d)))
     .sort()
     .reverse()
     .map((dir) => {
-      const has = (f) => fs.existsSync(path.join(RUNS_DIR, dir, f));
+      const has = (f) => fs.existsSync(path.join(runsDir, dir, f));
       return { dir, hasFeedback: has('feedback'), hasDebrief: has('debrief.md'), hasResume: has('resume.md'), hasHtml: has('resume.html'), hasPdf: has('resume.pdf') };
     });
 }
 
-function listResumes() {
+export function listResumes(rootDir = ROOT) {
+  const memoryDir = path.join(rootDir, 'memory');
+  const runsDir = path.join(rootDir, 'runs');
   const out = [];
   const seen = new Set();
   const add = (role, rel, kind) => {
     const key = rel.replace(/\\/g, '/').replace(/^\.\//, '');
-    if (seen.has(key) || !fs.existsSync(path.join(ROOT, key))) return;
+    if (seen.has(key) || !fs.existsSync(path.join(rootDir, key))) return;
     seen.add(key);
     out.push({ role, label: shortLabel(role), path: key, kind });
   };
-  const profile = readText(path.join(MEMORY_DIR, 'profile.md')).replace(/<!--[\s\S]*?-->/g, '');
+  const profile = readText(path.join(memoryDir, 'profile.md')).replace(/<!--[\s\S]*?-->/g, '');
   const section = profile.split(/^## /m).find((s) => /^Resumes\b/.test(s)) || '';
   // The path is the first "memory/…" or "runs/…" after a colon, so a role note that contains a colon doesn't break the line.
   for (const m of section.matchAll(/^-\s*(.+?):\s*`?((?:memory|runs)\/[^`\n]+?)`?\s*$/gm)) add(m[1].trim(), m[2].trim(), 'base');
-  for (const f of listDir(path.join(MEMORY_DIR, 'resume'))) {
+  for (const f of listDir(path.join(memoryDir, 'resume'))) {
     if (/\.(pdf|docx?|md|txt)$/i.test(f)) add(path.parse(f).name.replace(/[-_]+/g, ' '), `memory/resume/${f}`, 'base');
   }
-  for (const r of listRuns()) if (r.hasPdf) add(`Tailored: ${r.dir}`, `runs/${r.dir}/resume.pdf`, 'tailored');
+  for (const r of listRuns(runsDir)) if (r.hasPdf) add(`Tailored: ${r.dir}`, `runs/${r.dir}/resume.pdf`, 'tailored');
   return out;
 }
 
 // A role line can carry long notes ("AI Engineer (used for X, v3: leads with …)"). The resume pickers show only
 // the role before any parenthesis, cut to a few words; the full line still goes to the resume-picker agent.
-function shortLabel(role) {
+export function shortLabel(role) {
   let s = String(role).replace(/\s*\(.*$/, '').replace(/\s+/g, ' ').trim() || String(role).trim();
   if (s.length > 30 && s.indexOf(',') > 2) s = s.slice(0, s.indexOf(',')).trim();
   if (s.length > 40) s = `${s.slice(0, 40).replace(/[\s,;:–-]+\S*$/, '')}…`;
@@ -1029,16 +1031,20 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
-server.listen(PORT, HOST, () => {
-  const u = `http://${HOST}:${PORT}/`;
-  console.log(`\n  Shiro is running at ${u}\n  Runs use your Claude subscription. Animations are free.\n  Press Ctrl+C to stop.\n`);
-  detectClaude();
-  openBrowser(u);
-});
+const isCli = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isCli) {
+  server.listen(PORT, HOST, () => {
+    const u = `http://${HOST}:${PORT}/`;
+    console.log(`\n  Shiro is running at ${u}\n  Runs use your Claude subscription. Animations are free.\n  Press Ctrl+C to stop.\n`);
+    detectClaude();
+    openBrowser(u);
+  });
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
 
 function shutdown() {
   for (const job of jobs.values()) stopJob(job);
   process.exit(0);
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
